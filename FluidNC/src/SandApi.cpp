@@ -38,6 +38,7 @@
 #include "Protocol.h"            // protocol_request_goto (deferred jog)
 #include "Limits.h"              // limitsMin/MaxPosition (goToXY travel clamp)
 #include "TimeKeeper.h"          // Clock:: for the time block / sync
+#include "CrashTrail.h"           // crash breadcrumbs + OTA verify state
 
 #include <cstring>
 #include <cstdlib>
@@ -48,6 +49,8 @@
 #include <esp_timer.h>      // esp_timer_get_time() for the status "uptime"
 #include <esp_heap_caps.h>  // heap_caps_get_largest_free_block() for "heap_largest"
 #include <vector>
+
+extern TaskHandle_t pollingTask;  // Protocol.cpp
 
 namespace {
     const char* settingValue(const char* name) {
@@ -419,6 +422,20 @@ void SandApi::collectStatus(SandStatus::Data& d, std::string& live_effect) {
     d.heap         = static_cast<long>(xPortGetFreeHeapSize());
     d.heap_min     = static_cast<long>(heapLowWater);
     d.heap_largest = static_cast<long>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+
+    // Crash forensics: the previous crash's breadcrumbs, OTA verify state, and
+    // stack headroom (ESP-IDF's high-water mark is in bytes).
+    d.crash = CrashTrail::lastCrash();
+    d.ota   = CrashTrail::otaState();
+    if (pollingTask) {
+        d.stack_poll = static_cast<long>(uxTaskGetStackHighWaterMark(pollingTask));
+    }
+    if (outputTask) {
+        d.stack_out = static_cast<long>(uxTaskGetStackHighWaterMark(outputTask));
+    }
+    if (TaskHandle_t mqtt = xTaskGetHandle("mqtt")) {
+        d.stack_mqtt = static_cast<long>(uxTaskGetStackHighWaterMark(mqtt));
+    }
 
     // Firmware version so the app can offer updates and verify one took
     // after POST /updatefw.

@@ -20,6 +20,7 @@
 // Commands are an allow-list (MqttTopics::parse): a topic maps to one fixed
 // action or $ line, never an arbitrary $ write.
 
+#include "CrashTrail.h"
 #include "Module.h"
 #include "Settings.h"
 #include "SandApi.h"
@@ -38,6 +39,7 @@
 #include <freertos/task.h>
 
 #include <cstring>
+#include <new>  // std::bad_alloc (taskMain)
 #include <deque>
 #include <map>
 #include <string>
@@ -115,6 +117,7 @@ public:
         if (!_task) {
             return;
         }
+        CrashTrail::mark("mqtt.cmd");
         drainCommands();
         if (!_connected) {
             return;
@@ -138,6 +141,7 @@ public:
                 _lastRefresh = now;
                 _last.clear();
             }
+            CrashTrail::mark("mqtt.state");
             publishState();
         }
         if (now - _lastStatus >= kStatusMs) {
@@ -243,7 +247,28 @@ private:
 
     // ---- socket task ------------------------------------------------------
 
-    static void taskMain(void* arg) { static_cast<Mqtt*>(arg)->taskLoop(); }
+    // An exception escaping a FreeRTOS task is terminate() = a panic reboot.
+    // The likeliest is std::bad_alloc from a heap crater (a reconnect copies
+    // the host, options and topic list, and every publish builds strings), so
+    // shed the connection and start over, as the poller does for its work.
+    // Unwinding closes the socket (WiFiClient's destructor) and releases _lock.
+    static void taskMain(void* arg) {
+        Mqtt* self = static_cast<Mqtt*>(arg);
+        for (;;) {
+            try {
+                self->taskLoop();
+            } catch (const std::bad_alloc&) {
+                log_warn("mqtt: out of memory, reconnecting");
+            } catch (...) {
+                log_warn("mqtt: error, reconnecting");
+            }
+            self->_connected = false;
+            if (strcmp(s_state, "connected") == 0) {
+                s_state = "disconnected";
+            }
+            vTaskDelay(pdMS_TO_TICKS(5000));
+        }
+    }
 
     void taskLoop() {
         WiFiClient       sock;
@@ -584,12 +609,17 @@ private:
             _retiredDone = true;
             return true;
         }
-        std::vector<std::string> effects;
-        bool                     withLeds = Leds::instance() != nullptr;
-        if (withLeds) {
-            Leds::effectNames(effects);
-        }
+        // The effect names straight from flash: no per-step vector of ~150
+        // heap strings (only the select's own step reads them at all).
+        struct EffectList {
+            size_t      n;
+            size_t      size() const { return n; }
+            const char* operator[](size_t i) const { return Leds::effectNameAt(static_cast<int>(i)); }
+        };
+        bool       withLeds = Leds::instance() != nullptr;
+        EffectList effects { withLeds ? static_cast<size_t>(Leds::effectCount()) : 0 };
         MqttTopics::Discovery d;
+        CrashTrail::mark("mqtt.disc", static_cast<int32_t>(_discoveryIndex));
         if (!MqttTopics::discoveryAt(_discoveryIndex, _prefixStr, _id, _name, withLeds, effects, d)) {
             return false;
         }

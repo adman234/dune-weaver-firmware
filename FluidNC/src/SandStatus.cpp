@@ -176,6 +176,26 @@ namespace SandStatus {
             o += ",\"heap_largest\":";
             append_int(o, static_cast<int>(d.heap_largest));
         }
+        if (d.crash && *d.crash) {
+            o += ",\"crash\":";
+            o += d.crash;
+        }
+        if (d.ota && *d.ota) {
+            o += ',';
+            member_str(o, "ota", d.ota);
+        }
+        if (d.stack_poll >= 0) {
+            o += ",\"stack_poll\":";
+            append_int(o, static_cast<int>(d.stack_poll));
+        }
+        if (d.stack_out >= 0) {
+            o += ",\"stack_out\":";
+            append_int(o, static_cast<int>(d.stack_out));
+        }
+        if (d.stack_mqtt >= 0) {
+            o += ",\"stack_mqtt\":";
+            append_int(o, static_cast<int>(d.stack_mqtt));
+        }
         if (d.fw && *d.fw) {
             o += ',';
             member_str(o, "fw", d.fw);

@@ -23,6 +23,7 @@
 #include "Machine/LimitPin.h"
 #include "Job.h"
 #include "Driver/restart.h"
+#include "CrashTrail.h"
 
 // Web_Server::heapContext shim (WebUI/WebServer.cpp).  Declared here instead
 // of including WebUI/WebServer.h: that header drags in Arduino.h, whose
@@ -169,14 +170,14 @@ void output_loop(void* unused) {
                 xSemaphoreGive(static_cast<SemaphoreHandle_t>(message.line));
                 continue;
             }
-            if (message.isString) {
-                std::string* s = static_cast<std::string*>(message.line);
-                message.channel->print_msg(message.level, s->c_str());
-                delete s;
-            } else {
-                const char* cp = static_cast<const char*>(message.line);
-                message.channel->print_msg(message.level, cp);
-            }
+            // A throw here (bad_alloc in a channel's buffering) would be an
+            // uncaught exception in this task = terminate() = reboot.  Drop
+            // the one message instead.
+            std::string* s = message.isString ? static_cast<std::string*>(message.line) : nullptr;
+            try {
+                message.channel->print_msg(message.level, s ? s->c_str() : static_cast<const char*>(message.line));
+            } catch (...) {}
+            delete s;
         }
     }
 }
@@ -197,6 +198,7 @@ void polling_loop(void* unused) {
     // Poll the input sources waiting for a complete line to arrive
     for (; true; /*feedLoopWDT(), */ vTaskDelay(0)) {
         esp_task_wdt_reset();
+        CrashTrail::healthyTick();
 
         // Every operation the poller performs each pass -- channel input +
         // realtime dispatch, the whole web server, telnet accept/disconnect,
@@ -225,10 +227,13 @@ void polling_loop(void* unused) {
             // Polling without an argument checks for realtime characters
             // Polling with an argument both checks for realtime characters and
             // returns a line-oriented command if one is ready.
+            CrashTrail::mark("poll.chan");
             pollChannels();
             for (auto const& module : Modules()) {
+                CrashTrail::mark(module->name());
                 module->poll();
             }
+            CrashTrail::mark("poll.line");
 
             // If activeChannel is non-null, it means that we have recieved a line
             // but the task running protocol_main_loop() has not yet picked it up.

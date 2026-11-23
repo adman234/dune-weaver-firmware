@@ -18,6 +18,7 @@
 #    include "MotionControl.h"
 #    include "Platform.h"
 #    include "StartupLog.h"
+#    include "CrashTrail.h"
 #    include "SandApi.h"  // SandApi::checkSd() boot probe
 #    include "Module.h"
 
@@ -42,6 +43,7 @@ void setup() {
         uartInit();  // Setup serial port
 
         StartupLog::init();
+        CrashTrail::boot();  // before config load: decides the boot-loop fallback
 
         // Setup input polling loop after loading the configuration,
         // because the polling may depend on the config

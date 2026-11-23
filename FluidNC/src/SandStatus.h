@@ -96,6 +96,17 @@ namespace SandStatus {
         long heap_min     = -1;
         long heap_largest = -1;
 
+        // Crash forensics (CrashTrail).  crash is a ready-made JSON object
+        // describing the previous crash, emitted as-is; omitted if null/empty.
+        // ota: "valid" / "pending" / "rolled_back"; omitted if null/empty.
+        // stack_*: unused stack, bytes, of the poller / output / MQTT tasks
+        // (a task near 0 is about to overflow); omitted if <0.
+        const char* crash      = nullptr;
+        const char* ota        = nullptr;
+        long        stack_poll = -1;
+        long        stack_out  = -1;
+        long        stack_mqtt = -1;
+
         const char* fw = nullptr;  // firmware version (git_info); omitted if null.
         // Lets the app decide when to offer an update and verify one took.
 

@@ -1529,8 +1529,17 @@ namespace WebUI {
         JSONencoder j(&s);
         j.begin();
         esp_core_dump_summary_t sum;
-        if (esp_core_dump_get_summary(&sum) != ESP_OK) {
+        esp_err_t sumErr = esp_core_dump_get_summary(&sum);
+        if (sumErr != ESP_OK) {
             j.member("present", "false");
+            // A board first flashed with an older partition table has no
+            // coredump partition, and OTA cannot add one (USB reflash only).
+            // The CrashTrail breadcrumbs in /sand_status still work there.
+            if (!esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_COREDUMP, nullptr)) {
+                j.member("reason", "no_partition");
+            } else {
+                j.member("reason", sumErr == ESP_ERR_NOT_FOUND || sumErr == ESP_ERR_INVALID_SIZE ? "empty" : esp_err_to_name(sumErr));
+            }
             j.end();
             sendJSON(200, s);
             return;
@@ -1885,6 +1894,7 @@ namespace WebUI {
                     _upload_status = UploadStatus::ONGOING;
                     std::string sizeargname(upload.filename.c_str());
                     sizeargname += "S";
+                    maxSketchSpace = 0;  // not the previous upload's size
                     if (_webserver->hasArg(sizeargname.c_str())) {
                         maxSketchSpace = _webserver->arg(sizeargname.c_str()).toInt();
                     }
@@ -1917,14 +1927,18 @@ namespace WebUI {
                     delay_ms(1);
                     //check if no error
                     if (_upload_status == UploadStatus::ONGOING) {
-                        if (((100 * upload.totalSize) / maxSketchSpace) != last_upload_update) {
-                            if (maxSketchSpace > 0) {
-                                last_upload_update = (100 * upload.totalSize) / maxSketchSpace;
-                            } else {
-                                last_upload_update = upload.totalSize;
+                        // Without the optional "<file>S" size argument there is
+                        // no percentage (this divided by zero: a panic mid-OTA);
+                        // report kilobytes every 64 KB instead.
+                        if (maxSketchSpace > 0) {
+                            uint32_t pct = (100 * upload.totalSize) / maxSketchSpace;
+                            if (pct != last_upload_update) {
+                                last_upload_update = pct;
+                                log_info("Update " << pct << "%");
                             }
-
-                            log_info("Update " << last_upload_update << "%");
+                        } else if ((upload.totalSize >> 16) != last_upload_update) {
+                            last_upload_update = upload.totalSize >> 16;
+                            log_info("Update " << (upload.totalSize / 1024) << " KB");
                         }
                         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
                             _upload_status = UploadStatus::FAILED;

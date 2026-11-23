@@ -341,17 +341,31 @@ namespace MqttTopics {
     // Every discovery document for the device, handed to `emit` one at a
     // time.  `withLeds` drops the LED entities on a table with no leds:
     // section.  `effects` lists the LED effect names for the select's options.
-    template <class Emit>
-    inline void buildDiscovery(const std::string&              prefix,
-                               const std::string&              id,
-                               const std::string&              name,
-                               bool                            withLeds,
-                               const std::vector<std::string>& effects,
-                               Emit                            emit) {
+    //
+    // `want` >= 0 builds (and emits) only document number `want`: the others
+    // are counted but never assembled, so a one-document step costs one
+    // document's heap, not the whole ~20 KB set.  `effects` is anything with
+    // size() and operator[] giving a name (a vector, or the firmware's view of
+    // its effect table in flash).
+    template <class Effects, class Emit>
+    inline void buildDiscovery(const std::string& prefix,
+                               const std::string& id,
+                               const std::string& name,
+                               bool               withLeds,
+                               const Effects&     effects,
+                               Emit               emit,
+                               int                want = -1) {
+        int  idx    = 0;
+        auto wanted = [&] { return want < 0 || idx == want; };
         const std::string      dev = "\"device\":{\"identifiers\":[\"" + jsonEscape(id) + "\"],\"name\":\"" + jsonEscape(name) +
                                 "\",\"model\":\"Dune Weaver\",\"manufacturer\":\"DIY\"}";
         const std::string avail = "\"availability_topic\":\"" + jsonEscape(id) + "/availability\"";
         auto              add   = [&](const char* component, const char* objectId, const char* label, const std::string& body) {
+            if (!wanted()) {
+                ++idx;
+                return;
+            }
+            ++idx;
             Discovery d;
             d.topic   = prefix + "/" + component + "/" + id + "/" + objectId + "/config";
             d.payload = "{\"name\":\"" + jsonEscape(name) + " " + label + "\",\"unique_id\":\"" + jsonEscape(id) + "_" + objectId +
@@ -389,6 +403,11 @@ namespace MqttTopics {
                        "/available\",\"payload_available\":\"true\",\"payload_not_available\":\"false\"}],"
                        "\"availability_mode\":\"all\"";
             }
+            if (!wanted()) {
+                ++idx;
+                continue;
+            }
+            ++idx;
             Discovery d;
             d.topic = prefix + "/button/" + id + "/" + b.key + "/config";
             d.payload = "{\"name\":\"" + jsonEscape(name) + " " + b.label + "\",\"unique_id\":\"" + jsonEscape(id) + "_" + b.key +
@@ -460,9 +479,14 @@ namespace MqttTopics {
                 topic("command_topic", "/led/brightness/set") + "," + topic("state_topic", "/led/brightness/state") +
                     ",\"min\":0,\"max\":100,\"step\":1,\"mode\":\"slider\",\"unit_of_measurement\":\"%\","
                     "\"icon\":\"mdi:brightness-6\"");
-            std::string opts;
-            for (auto& e : effects) {
-                opts += (opts.empty() ? "\"" : ",\"") + jsonEscape(e) + "\"";
+            std::string opts;  // ~1.8 KB with 153 effects: only for the select's own step
+            if (wanted()) {
+                opts.reserve(effects.size() * 14);
+                for (size_t i = 0; i < effects.size(); ++i) {
+                    opts += opts.empty() ? "\"" : ",\"";
+                    opts += jsonEscape(std::string(effects[i]));
+                    opts += '"';
+                }
             }
             add("select",
                 "led_effect",
@@ -500,21 +524,26 @@ namespace MqttTopics {
 
     // Just document `index` (false past the end), so the firmware never holds
     // more than one ~1 KB document at a time; the whole set is ~17 KB.
-    inline bool discoveryAt(size_t                          index,
-                            const std::string&              prefix,
-                            const std::string&              id,
-                            const std::string&              name,
-                            bool                            withLeds,
-                            const std::vector<std::string>& effects,
-                            Discovery&                      out) {
-        size_t i     = 0;
-        bool   found = false;
-        buildDiscovery(prefix, id, name, withLeds, effects, [&](Discovery&& d) {
-            if (i++ == index) {
+    template <class Effects>
+    inline bool discoveryAt(size_t             index,
+                            const std::string& prefix,
+                            const std::string& id,
+                            const std::string& name,
+                            bool               withLeds,
+                            const Effects&     effects,
+                            Discovery&         out) {
+        bool found = false;
+        buildDiscovery(
+            prefix,
+            id,
+            name,
+            withLeds,
+            effects,
+            [&](Discovery&& d) {
                 out   = std::move(d);
                 found = true;
-            }
-        });
+            },
+            static_cast<int>(index));
         return found;
     }
 

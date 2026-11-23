@@ -129,6 +129,10 @@ public:
     // Every selectable effect name in id order (no "none"), for MQTT's
     // effect select.
     static void effectNames(std::vector<std::string>& out);
+    // The same names one at a time, straight from flash (no heap): for
+    // callers that only walk the list, e.g. MQTT discovery.
+    static int         effectCount();
+    static const char* effectNameAt(int id);
     // Every palette name in id order, for the settings page's looks editor.
     static void paletteNames(std::vector<std::string>& out);
     Error        setLive(const std::string& key, const std::string& value);

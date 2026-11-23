@@ -10,6 +10,7 @@
 #include "Types.h"   // state_is, State
 #include "Kinematics/ThetaRho.h"  // ballAngle() for the 'ball' effect
 #include "string_util.h"
+#include "CrashTrail.h"
 
 #include <driver/rmt.h>
 #include <esp_intr_alloc.h>  // ESP_INTR_FLAG_IRAM
@@ -265,6 +266,14 @@ void Leds::paletteNames(std::vector<std::string>& out) {
     for (int i = 0; i < LedPalettes::kCount; i++) {
         out.emplace_back(LedPalettes::kNames[i]);
     }
+}
+
+int Leds::effectCount() {
+    return kOwnEffects + wled::kFxCount;
+}
+const char* Leds::effectNameAt(int id) {
+    const char* n = effectName(id);
+    return n ? n : "";
 }
 
 void Leds::effectNames(std::vector<std::string>& out) {
@@ -1538,6 +1547,7 @@ void Leds::renderEffect(int effect, uint8_t speed, bool nested) {
                 f.palette = static_cast<uint8_t>(_cur_palette);
                 f.now     = now_ms();
                 f.ring    = Kinematics::ThetaRho::active();
+                CrashTrail::mark("led.wled", effect);
                 if (!_wled.render(wled::kFx[effect - kOwnEffects], f, _fb, _num_leds)) {
                     memset(_fb, 0, _num_leds * 3);  // no heap for it: dark, retried next frame
                 }
@@ -1742,7 +1752,9 @@ Error Leds::pollLine(char* line) {
         uint32_t now = now_ms();
         if (now - _last_frame >= static_cast<uint32_t>(_frame_ms)) {
             _last_frame = now;
+            CrashTrail::mark("led.render");
             render();
+            CrashTrail::mark("poll.chan");
         }
     }
     return Error::NoData;
