@@ -8,7 +8,7 @@
 #include <mutex>
 
 namespace {
-    // kCapacity holds roughly the last 100-150 log lines - enough to see why
+    // kCapacity (4 KB) holds roughly the last 50-75 log lines - enough to see why
     // a day-long playlist ended without competing with the heap the log
     // exists to watch.
     constexpr size_t kCap = RingLog::kCapacity;

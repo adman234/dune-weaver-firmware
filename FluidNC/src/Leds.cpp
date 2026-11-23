@@ -261,11 +261,11 @@ private:
 Leds* Leds::_instance = nullptr;
 
 // Names in id order, for /sand_settings_meta and MQTT discovery.
-void Leds::paletteNames(std::vector<std::string>& out) {
-    out.clear();
-    for (int i = 0; i < LedPalettes::kCount; i++) {
-        out.emplace_back(LedPalettes::kNames[i]);
-    }
+int Leds::paletteCount() {
+    return LedPalettes::kCount;
+}
+const char* Leds::paletteNameAt(int id) {
+    return (id >= 0 && id < LedPalettes::kCount) ? LedPalettes::kNames[id] : "";
 }
 
 int Leds::effectCount() {
@@ -274,13 +274,6 @@ int Leds::effectCount() {
 const char* Leds::effectNameAt(int id) {
     const char* n = effectName(id);
     return n ? n : "";
-}
-
-void Leds::effectNames(std::vector<std::string>& out) {
-    out.clear();
-    for (int i = 0; i < kOwnEffects + wled::kFxCount; i++) {
-        out.emplace_back(effectName(i));
-    }
 }
 
 void Leds::afterParse() {

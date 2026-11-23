@@ -44,3 +44,4 @@ soak/logs/
 # per-table configs + backups (device-specific, never committed)
 dwg_configs/
 _site/
+FluidNC/src/WebUI/PagesGz.h

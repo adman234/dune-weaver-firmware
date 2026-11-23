@@ -126,15 +126,13 @@ public:
     // applied in memory only (no flash write) and flushed to NVS on the
     // return to idle.  Reached from $Sand/Led and /sand_led.
     static Leds* instance() { return _instance; }
-    // Every selectable effect name in id order (no "none"), for MQTT's
-    // effect select.
-    static void effectNames(std::vector<std::string>& out);
-    // The same names one at a time, straight from flash (no heap): for
-    // callers that only walk the list, e.g. MQTT discovery.
+    // Every selectable effect name (no "none") and every palette name, in
+    // id order, one at a time straight from flash (no heap): for MQTT
+    // discovery and the settings page's looks editor.
     static int         effectCount();
     static const char* effectNameAt(int id);
-    // Every palette name in id order, for the settings page's looks editor.
-    static void paletteNames(std::vector<std::string>& out);
+    static int         paletteCount();
+    static const char* paletteNameAt(int id);
     Error        setLive(const std::string& key, const std::string& value);
 
     // What the strip is ACTUALLY showing, and why that differs from

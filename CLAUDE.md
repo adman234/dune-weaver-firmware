@@ -492,7 +492,10 @@ state machine + clear policy, single-run `$Sand/Run … clear=`), `Leds.{h,cpp}`
 job stack), `WebUI/WebServer.cpp` (routes), `WebUI/WifiConfig.{h,cpp}` +
 `WebUI/WifiPortalPage.h` (WiFi setup portal: fallback AP = captive setup page,
 `$WiFi/Mode=AP` = standalone hotspot answering OS probes as "online"; `/wifi_*`
-routes), `WebUI/CaptiveDns.{h,cpp}` + `DnsQuery.{h,cpp}` (captive DNS). Configs:
+routes), `WebUI/CaptiveDns.{h,cpp}` + `DnsQuery.{h,cpp}` (captive DNS). The page headers
+(`WifiPortalPage.h`, `SettingsPage.h`) are the sources to edit; `tools/gen_gz_pages.py`
+(run from `platformio.ini` build_flags) gzips them into the gitignored `WebUI/PagesGz.h`,
+which is what is served (`Content-Encoding: gzip`, ~15 KB less flash). Configs:
 `dwg_configs/` (untracked, per-table + backups).
 
 - **Captive DNS is a native lwIP responder** (`WebUI/CaptiveDns`, per-query policy

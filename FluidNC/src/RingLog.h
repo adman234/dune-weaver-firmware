@@ -22,7 +22,7 @@ public:
     RingLog() : Channel("Ring Log") {}
     virtual ~RingLog() = default;
 
-    static constexpr size_t kCapacity = 8192;
+    static constexpr size_t kCapacity = 4096;
 
     // Raw protocol bytes ("ok", status frames) are not log lines; drop them.
     size_t write(uint8_t) override { return 1; }
