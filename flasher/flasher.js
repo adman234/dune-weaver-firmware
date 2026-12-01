@@ -488,8 +488,7 @@ async function setupBoard(port, plan) {
       // Pi-era config: Cartesian, a UART to the Pi, no playlists, LEDs or
       // boot homing. The firmware runs but the table does nothing useful.
       const cur = await command(link, "$LocalFS/Show=config.yaml", 15000, true);
-      if (cur.ok && !isSandConfig(cur.lines.join("
-"))) {
+      if (cur.ok && !isSandConfig(cur.lines.join("\n"))) {
         log("This board still has its old Raspberry Pi config (no ThetaRho, playlists or LEDs). " +
             "Pick your table under \"Table\" and run again with \"Don't flash\" ticked to give it a sand-table config.",
             "warn");
@@ -552,9 +551,7 @@ async function setupBoard(port, plan) {
 // sand kinematics plus the playlist section. The stock Pi-era config has
 // neither (Cartesian, uart1 to the Pi).
 function isSandConfig(text) {
-  return /^kinematics:[ 	]*
-?
-[ 	]+(ThetaRho|CoreXY):/m.test(text) && /^playlist:/m.test(text);
+  return /^kinematics:[ \t]*\r?\n[ \t]+(ThetaRho|CoreXY):/m.test(text) && /^playlist:/m.test(text);
 }
 
 // ---------------------------------------------------------------- UI
