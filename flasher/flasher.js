@@ -383,6 +383,7 @@ const SETTING_HELP = {
   "Sta/SSID": "the WiFi network name must be 1 to 32 bytes.",
   "MQTT/Password": "retype the MQTT password and run again with \"Don't flash\" ticked.",
   "Hostname": "use 1 to 32 letters, digits or dashes.",
+  "OTA/Rollback": "this board's firmware may be too old for rollback. Run again with \"Don't flash\" unticked to install this version.",
 };
 
 function explainError(msg) {
@@ -477,6 +478,9 @@ function formSettings() {
     if ($("mqttpass").value) s.push(["MQTT/Password", $("mqttpass").value]);
     s.push(["MQTT/Enable", "On"]);
   }
+  // Only ever turned on here: unticked leaves the board's choice alone, so an
+  // update doesn't silently undo it.
+  if ($("rollback").checked) s.push(["OTA/Rollback", "ON"]);
   return s;
 }
 

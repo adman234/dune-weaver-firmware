@@ -544,6 +544,14 @@ keeps running) — the 0xE9 magic byte is identical on both chips, so nothing ca
 it earlier. The image is written to the inactive OTA slot.
 `GET /updatefw` (no file) probes availability first.
 
+**Rollback** (`$OTA/Rollback=ON`, default `OFF`): a new image uploaded this way is kept
+only once it has run for 60 s. Any reset before then (crash, watchdog, power cut) makes
+the bootloader go back to the previous image; deliberate restarts (`$Bye`, the one after
+a Wi-Fi setup) keep it. The image being started reads the setting, so only firmware that
+has this feature can be rolled back, and a USB flash never is. Starting another upload
+keeps the running image. `/sand_log` says when an image is on trial, kept, or was rolled
+back, and `fw` in `/sand_status` shows which version is running.
+
 Response `{"status", "code", "fw", "mcu"}` (`mcu` absent on firmware predating it —
 treat as `"esp32"`):
 - `"ok"` (HTTP 200) — flashed; the board reboots ~1 s after responding. Poll
@@ -608,7 +616,7 @@ is stepping and nothing is streaming off the SD card. That is what lets a client
 offer "pause to change settings" instead of demanding a stop:
 
 - accepted while paused: `$Playlist/*` (including the `Autostart*` overrides),
-  `$Sands/*`, `$LED/*`, `$Hostname`, `$Sand/Password`, `$Log/SD`, `$Sand/HomingMode`,
+  `$Sands/*`, `$LED/*`, `$Hostname`, `$Sand/Password`, `$Log/SD`, `$OTA/Rollback`, `$Sand/HomingMode`,
   `$Sand/ThetaOffset` (the last two are consulted at HOME time, and resuming a
   paused job never re-homes, so they cannot disturb the job in flight).
 - still `Idle`/`Alarm` only: everything else — machine configuration, `$THR/Feed`,
