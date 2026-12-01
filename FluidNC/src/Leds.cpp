@@ -259,7 +259,14 @@ private:
 
 Leds* Leds::_instance = nullptr;
 
-// Names in id order, for MQTT discovery.
+// Names in id order, for /sand_settings_meta and MQTT discovery.
+int Leds::paletteCount() {
+    return LedPalettes::kCount;
+}
+const char* Leds::paletteNameAt(int id) {
+    return (id >= 0 && id < LedPalettes::kCount) ? LedPalettes::kNames[id] : "";
+}
+
 int Leds::effectCount() {
     return kOwnEffects + wled::kFxCount;
 }

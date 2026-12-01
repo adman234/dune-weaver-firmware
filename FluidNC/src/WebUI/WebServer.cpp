@@ -22,10 +22,14 @@
 #include "WebClient.h"
 #include "WifiConfig.h"      // wifi_ap_is_fallback() etc. for the setup portal
 #include "WifiPortalPage.h"  // PAGE_WIFI_PORTAL
+#include "SettingsPage.h"    // PAGE_SETTINGS
+
+#include <cstring>
 
 #include "src/Protocol.h"  // protocol_send_event
 #include "src/SandApi.h"   // SandApi::statusJson() for /sand_status
 #include "src/Leds.h"      // Leds::instance() for /sand_led
+const char* mqtt_state();  // Mqtt.cpp: link state for /sand_settings_meta
 #include "src/Playlist.h"  // Playlist::stopActive() for /sand_stop
 #include "src/Kinematics/ThetaRho.h"  // ThetaRho::setFeedLive() for /sand_feed?mm
 #include "src/TimeKeeper.h"            // Clock:: for /sand_time
@@ -234,6 +238,8 @@ namespace WebUI {
         _webserver->on("/sand_coredump", HTTP_ANY, handleSandCoredump);
         _webserver->on("/sand_playlists", HTTP_ANY, handleSandPlaylists);
         _webserver->on("/sand_settings", HTTP_ANY, handleSandSettings);
+        _webserver->on("/sand_settings_meta", HTTP_ANY, handleSettingsMeta);
+        _webserver->on("/settings", HTTP_ANY, handleSettingsPage);
         _webserver->on("/sand_time", HTTP_ANY, handleSandTime);
         _webserver->on("/sand_feed", HTTP_ANY, handleSandFeed);
         _webserver->on("/sand_led", HTTP_ANY, handleSandLed);
@@ -567,6 +573,7 @@ namespace WebUI {
                          "Patterns   GET /sand_patterns\n"
                          "Playlists  GET /sand_playlists\n"
                          "Settings   GET /sand_settings\n"
+                         "Setup page GET /settings         (MQTT, axis direction, motion test, LED looks)\n"
                          "Boot log   GET /sand_bootlog     (text; survives a panic reset)\n"
                          "Log        GET /sand_log         (text; last ~8KB of runtime log)\n"
                          "Crash      GET /sand_coredump    (JSON; last panic backtrace; ?erase=1)\n"
@@ -1020,6 +1027,101 @@ namespace WebUI {
         // send_P streams from flash; send(const char*) would first copy the
         // whole page into a heap String.
         _webserver->send_P(200, "text/html", PAGE_WIFI_PORTAL);
+    }
+
+    // The table's own settings page, for what the phone app has no screen
+    // for (MQTT, axis direction, a motion test, LED look rotation).  Static:
+    // it reads everything through the API, so it holds no secrets itself.
+    void Web_Server::handleSettingsPage() {
+        _webserver->sendHeader("Cache-Control", "no-store");
+        // Streamed from flash (see handleWifiPage): a heap copy of this
+        // ~15 KB page cratered free memory to ~7 KB, enough to fail an OTA.
+        _webserver->send_P(200, "text/html", PAGE_SETTINGS);
+    }
+
+    // What the settings page needs beside /sand_settings: the LED effect and
+    // palette names for its looks editor, the MQTT link state (a fixed
+    // phrase, never the broker or credentials), and whether control calls
+    // need the table password.
+    //   GET /sand_settings_meta -> {"mqtt":"connected","locked":false,
+    //                               "effects":[...],"palettes":[...]}
+    void Web_Server::handleSettingsMeta() {
+        // Streamed in two passes over the same emitter (count, then send
+        // through a 512-byte stack buffer).  Building it as a std::string
+        // took a vector of ~220 names plus the ~3 KB reply plus send()'s
+        // String copy of it: ~10 KB of heap at once on a heap that crashes
+        // when it runs low.
+        struct Sink {
+            WebServer* ws;
+            bool       sending = false;
+            size_t     len     = 0;
+            size_t     used    = 0;
+            char       buf[512];
+            void       put(const char* s) {
+                size_t n = strlen(s);
+                len += n;
+                if (!sending) {
+                    return;
+                }
+                while (n) {
+                    size_t take = std::min(n, sizeof(buf) - used);
+                    memcpy(buf + used, s, take);
+                    used += take;
+                    s += take;
+                    n -= take;
+                    if (used == sizeof(buf)) {
+                        flush();
+                    }
+                }
+            }
+            void flush() {
+                if (used) {
+                    ws->sendContent(buf, used);
+                    used = 0;
+                }
+            }
+        };
+
+        // Identity for the page header. The hostname is [A-Za-z0-9-] only
+        // (HostnameSetting), so it needs no JSON escaping.
+        const char* host = WiFi.getHostname() ? WiFi.getHostname() : "";
+        IPAddress   addr = WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP();
+        char        ip[16];
+        snprintf(ip, sizeof(ip), "%u.%u.%u.%u", addr[0], addr[1], addr[2], addr[3]);
+        bool locked = sand_password && sand_password->get()[0];
+
+        Sink sink { _webserver };
+        auto emit = [&]() {
+            sink.put("{\"mqtt\":\"");
+            sink.put(mqtt_state());
+            sink.put("\",\"locked\":");
+            sink.put(locked ? "true" : "false");
+            sink.put(",\"host\":\"");
+            sink.put(host);
+            sink.put("\",\"ip\":\"");
+            sink.put(ip);
+            sink.put("\",\"effects\":[");
+            for (int i = 0, n = Leds::effectCount(); i < n; ++i) {
+                sink.put(i ? ",\"" : "\"");
+                sink.put(Leds::effectNameAt(i));
+                sink.put("\"");
+            }
+            sink.put("],\"palettes\":[");
+            for (int i = 0, n = Leds::paletteCount(); i < n; ++i) {
+                sink.put(i ? ",\"" : "\"");
+                sink.put(Leds::paletteNameAt(i));
+                sink.put("\"");
+            }
+            sink.put("]}");
+        };
+        emit();  // count
+        _webserver->sendHeader("Cache-Control", "no-store");
+        _webserver->setContentLength(sink.len);
+        _webserver->send(200, "application/json", "");
+        sink.sending = true;
+        sink.len     = 0;
+        emit();
+        sink.flush();
     }
 
     // OS connectivity probes (Android generate_204, iOS hotspot-detect,
