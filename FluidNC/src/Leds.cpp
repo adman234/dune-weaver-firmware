@@ -249,6 +249,15 @@ private:
 
 Leds* Leds::_instance = nullptr;
 
+// Names in id order, for MQTT discovery.
+int Leds::effectCount() {
+    return kOwnEffects + wled::kFxCount;
+}
+const char* Leds::effectNameAt(int id) {
+    const char* n = effectName(id);
+    return n ? n : "";
+}
+
 void Leds::afterParse() {
     // Boot only.  Once running, the wire order belongs to $LED/Order, which
     // render() swaps safely (resizing the buffer); a runtime `$/...` write to
