@@ -36,7 +36,6 @@ const char* mqtt_state();  // Mqtt.cpp: link state for /sand_settings_meta
 #include "src/FluidPath.h"
 #include "src/JSONEncoder.h"
 #include "src/StartupLog.h"  // StartupLog::dump() for /sand_bootlog
-#include "src/OtaRollback.h"
 #include "src/RingLog.h"     // RingLog::dumpRead() for /sand_log
 #include "src/HttpRange.h"   // ranged /sd/ file GETs (preview-shard sync)
 #include "src/Job.h"         // Job::active() to gate OTA while a pattern runs
@@ -1896,8 +1895,6 @@ namespace WebUI {
                     }
                     if (_upload_status != UploadStatus::FAILED) {
                         last_upload_update = 0;
-                        // The upload overwrites the image a rollback would go back to.
-                        OtaRollback::markValid();
                         if (!Update.begin()) {  //start with max available size
                             _upload_status = UploadStatus::FAILED;
                             log_info("Update cancelled");

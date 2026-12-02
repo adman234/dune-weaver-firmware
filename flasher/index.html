@@ -83,12 +83,6 @@
         that already runs Dune Weaver. No jumper or BOOT button needed. Leave "Table config" on
         "No table config" to keep the current one, and fill in only what you want to change.
         Passwords must be typed every time.</p>
-      <label class="inline"><input type="checkbox" id="rollback" autocomplete="off"> Undo a bad Wi-Fi update automatically (rollback)</label>
-      <p class="hint">For later updates over Wi-Fi, not this USB install. If the new firmware crashes or
-        restarts unexpectedly in its first minute, the board goes back to the old version. Losing power
-        in that minute does it too. It only works when the new firmware also has this feature. Leaving
-        this unticked doesn't turn it off on a board that already has it on (a fresh install starts with it off).
-        To turn it off, send <code>$OTA/Rollback=OFF</code>.</p>
       <div id="bootNote" class="hint">
         <p class="hint"><b>Getting the board into download mode.</b> Most boards switch on their own.
           If flashing stops with "Failed to connect":</p>

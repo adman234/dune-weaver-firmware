@@ -19,7 +19,6 @@
 #    include "Platform.h"
 #    include "StartupLog.h"
 #    include "RingLog.h"  // RingLog::saveCrash() after the localfs mount
-#    include "OtaRollback.h"
 #    include "SandApi.h"  // SandApi::checkSd() boot probe
 #    include "Module.h"
 
@@ -70,7 +69,6 @@ void setup() {
 
         // Load settings from non-volatile storage
         settings_init();  // requires config
-        OtaRollback::init();  // before anything that could crash on a bad image
 
         // "Dune Weaver Firmware <ver>" — the web installer parses this banner
         // for version/variant detection (it also still accepts the old

@@ -23,7 +23,6 @@
 #include "Machine/LimitPin.h"
 #include "Job.h"
 #include "Driver/restart.h"
-#include "OtaRollback.h"
 #include "HeapReserve.h"
 
 // Web_Server::heapContext shim (WebUI/WebServer.cpp).  Declared here instead
@@ -219,8 +218,6 @@ void polling_loop(void* unused) {
         // keeps the table alive.  The handler stays allocation-light and
         // LogStream is nothrow, so logging the recovery cannot re-throw.
         try {
-            OtaRollback::poll();
-
             // Polling is paused when xmodem is using a channel for binary upload
             if (pollingPaused) {
                 vTaskDelay(100);

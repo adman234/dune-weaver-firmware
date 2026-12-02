@@ -45,7 +45,6 @@ also:
   steps, LED count, LED data pin and hostname you can set;
 - set WiFi and MQTT credentials over the same USB link (they are sent to the
   board only, never stored or put in a URL);
-- turn on rollback for later Wi-Fi updates (off by default);
 - download a backup of a table's settings and config.yaml, and restore one
   after flashing (passwords are never in backups).
 

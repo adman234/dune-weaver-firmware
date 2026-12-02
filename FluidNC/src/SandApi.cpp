@@ -703,7 +703,6 @@ std::string SandApi::settingsJson() {
         "Playlist/AutostartPauseFromStart", "Playlist/AutostartClear",
         "Sands/Enabled",   "Sands/Slots",   "Sands/LedOff",   "Sands/FinishPattern",
         "Log/SD",
-        "OTA/Rollback",
         // MQTT/Password is write-only and deliberately not listed.
         "MQTT/Enable",     "MQTT/Broker",   "MQTT/Port",      "MQTT/User",
         "MQTT/DeviceId",   "MQTT/DeviceName", "MQTT/Discovery", "MQTT/Prefix",
