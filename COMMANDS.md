@@ -539,6 +539,10 @@ curl -F "firmware.binS=$(wc -c < .pio/build/sandtable/firmware.bin)" \
      -F "firmware.bin=@.pio/build/sandtable/firmware.bin;filename=firmware.bin" "$B/updatefw"
 #   "status":"ok" -> board reboots ~1s later; poll /sand_status until uptime resets,
 #   then check its "fw" field shows the new version.
+curl "$B/command?plain=\$OTA/Rollback=ON"  # for later /updatefw updates (default OFF): if a new image
+#   resets in its first 60 s (crash, watchdog or power cut), go back to the old one. Keep it
+#   powered for that minute. The new image must have this feature too; a USB flash is never
+#   rolled back, and $Bye keeps the new image. /sand_log reports the outcome.
 
 curl "$B/command?plain=\$Bye"             # reboot (board needs ~25-30s to rejoin WiFi)
 curl "$B/command?plain=\$/macros/startup_line0"   # read a config value at runtime

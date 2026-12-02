@@ -692,6 +692,7 @@ std::string SandApi::settingsJson() {
         "Playlist/AutostartPauseFromStart", "Playlist/AutostartClear",
         "Sands/Enabled",   "Sands/Slots",   "Sands/LedOff",   "Sands/FinishPattern",
         "Log/SD",
+        "OTA/Rollback",
     };
     std::vector<std::pair<std::string, std::string>> kv;
     for (const char* k : keys) {

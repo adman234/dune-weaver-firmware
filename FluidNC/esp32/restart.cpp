@@ -1,4 +1,5 @@
 #include "Driver/restart.h"
+#include "src/OtaRollback.h"
 #include "esp_system.h"
 #include "esp_attr.h"
 #include "esp_timer.h"
@@ -33,6 +34,7 @@ const char* restart_reason_name() {
 }
 
 void restart() {
+    OtaRollback::markValid();  // a deliberate restart is not a failed update
     esp_restart();
     while (1) {}
 }
